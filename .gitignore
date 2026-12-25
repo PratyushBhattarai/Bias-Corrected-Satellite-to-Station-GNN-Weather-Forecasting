@@ -1,0 +1,56 @@
+# ============================================================================
+# Path B — repository ignore rules (Day 0 baseline)
+#
+# Generated data, bundles, snapshots, checkpoints and runs NEVER enter Git.
+# The only binary/data files committed are the small synthetic fixture under
+# tests/fixtures/ (labelled NOT FOR SCIENCE). Contract:
+# contract/GNN_READY_CONTRACT.md
+# ============================================================================
+
+# ---- Path B generated artifacts — never commit ------------------------------
+**/gnn_ready/
+**/gnn_ready_raw_baseline/
+**/path_b_runs/
+**/work/
+runs/
+**/snapshots.npy
+**/*.pth
+**/*.pt
+**/*.pkl
+**/*.npy
+GNN TRAIN TEST/TEST/
+
+# ---- MLAI_PROJECT heavy local assets (data + old models/outputs) ------------
+MLAI_PROJECT/data/
+MLAI_PROJECT/models/
+MLAI_PROJECT/outputs/
+MLAI_PROJECT/results/
+MLAI_PROJECT/paper/
+MLAI_PROJECT/_claude_handover/
+MLAI_PROJECT/data.zip
+data.zip
+
+# ---- Day 0 exception: the synthetic fixture IS committed -------------------
+# (must stay after the ignore rules above; the fixture is ~3.5 MB of synthetic
+# 72-station, 180-day data + placeholder torch files)
+!tests/fixtures/
+!tests/fixtures/**
+
+# ---- Python / Jupyter / tooling --------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+
+# ---- Editors / OS -----------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

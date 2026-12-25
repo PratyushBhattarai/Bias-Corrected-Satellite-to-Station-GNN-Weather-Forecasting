@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.1",
+  "bundle_name": "gnn_ready_fixture",
+  "bundle_role": "fixture",
+  "synthetic": true,
+  "not_for_science": true,
+  "fixture_label": "NOT FOR SCIENCE",
+  "created": "2026-12-25",
+  "generator": "tools/build_fixture.py",
+  "seed": 42,
+  "node_count": 72,
+  "stations": [
+    "SYNTH_01",
+    "SYNTH_02",
+    "SYNTH_03",
+    "SYNTH_04",
+    "SYNTH_05",
+    "SYNTH_06",
+    "SYNTH_07",
+    "SYNTH_08",
+    "SYNTH_09",
+    "SYNTH_10",
+    "SYNTH_11",
+    "SYNTH_12",
+    "SYNTH_13",
+    "SYNTH_14",
+    "SYNTH_15",
+    "SYNTH_16",
+    "SYNTH_17",
+    "SYNTH_18",
+    "SYNTH_19",
+    "SYNTH_20",
+    "SYNTH_21",
+    "SYNTH_22",
+    "SYNTH_23",
+    "SYNTH_24",
+    "SYNTH_25",
+    "SYNTH_26",
+    "SYNTH_27",
+    "SYNTH_28",
+    "SYNTH_29",
+    "SYNTH_30",
+    "SYNTH_31",
+    "SYNTH_32",
+    "SYNTH_33",
+    "SYNTH_34",
+    "SYNTH_35",
+    "SYNTH_36",
+    "SYNTH_37",
+    "SYNTH_38",
+    "SYNTH_39",
+    "SYNTH_40",
+    "SYNTH_41",
+    "SYNTH_42",
+    "SYNTH_43",
+    "SYNTH_44",
+    "SYNTH_45",
+    "SYNTH_46",
+    "SYNTH_47",
+    "SYNTH_48",
+    "SYNTH_49",
+    "SYNTH_50",
+    "SYNTH_51",
+    "SYNTH_52",
+    "SYNTH_53",
+    "SYNTH_54",
+    "SYNTH_55",
+    "SYNTH_56",
+    "SYNTH_57",
+    "SYNTH_58",
+    "SYNTH_59",
+    "SYNTH_60",
+    "SYNTH_61",
+    "SYNTH_62",
+    "SYNTH_63",
+    "SYNTH_64",
+    "SYNTH_65",
+    "SYNTH_66",
+    "SYNTH_67",
+    "SYNTH_68",
+    "SYNTH_69",
+    "SYNTH_70",
+    "SYNTH_71",
+    "SYNTH_72"
+  ],
+  "feature_order": [
+    "T2M",
+    "T2MWET",
+    "TS",
+    "T2M_MAX",
+    "T2M_MIN",
+    "RH2M",
+    "PRECTOTCORR",
+    "PS",
+    "WS10M",
+    "WS10M_MAX",
+    "WS10M_MIN",
+    "WS50M",
+    "WS50M_MAX",
+    "WS50M_MIN"
+  ],
+  "target_idx": [
+    3,
+    4,
+    5,
+    6
+  ],
+  "target_names": [
+    "T2M_MAX",
+    "T2M_MIN",
+    "RH2M",
+    "PRECTOTCORR"
+  ],
+  "nasa_columns": [
+    "T2M",
+    "T2MWET",
+    "TS",
+    "T2M_RANGE",
+    "T2M_MAX",
+    "T2M_MIN",
+    "QV2M",
+    "RH2M",
+    "PRECTOTCORR",
+    "PS",
+    "WS10M",
+    "WS10M_MAX",
+    "WS10M_MIN",
+    "WS10M_RANGE",
+    "WS50M",
+    "WS50M_MAX",
+    "WS50M_MIN",
+    "WS50M_RANGE"
+  ],
+  "date_range": {
+    "start": "2001-01-01",
+    "end": "2001-06-29",
+    "days": 180
+  },
+  "splits": {
+    "train": {
+      "start": "2001-01-01",
+      "end": "2001-03-01",
+      "days": 60
+    },
+    "val": {
+      "start": "2001-03-02",
+      "end": "2001-04-30",
+      "days": 60
+    },
+    "test": {
+      "start": "2001-05-01",
+      "end": "2001-06-29",
+      "days": 60
+    }
+  },
+  "windows": {
+    "input_days": 43,
+    "horizon_days": 7,
+    "train": 11,
+    "val": 11,
+    "test": 11
+  },
+  "stats": {
+    "ddof": 1,
+    "train_only": true,
+    "pooled_nodes": 72,
+    "source": "gnn_daily.csv train-split days only"
+  },
+  "test_data": {
+    "rows": 3240,
+    "days": 45,
+    "start": "2001-06-30",
+    "end": "2001-08-13"
+  },
+  "graph": {
+    "nodes": 72,
+    "undirected_pairs": 844,
+    "self_loops": 72,
+    "edges": 1760,
+    "desired_ratio": 0.33,
+    "threshold": 0.82983154,
+    "undirected": true
+  },
+  "correction": {
+    "applied": false,
+    "note": "Synthetic fixture: no MLAI correction was applied."
+  },
+  "model": {
+    "file": "model_gnn.pth",
+    "placeholder": true,
+    "note": "Placeholder state_dict for loader/format checks only."
+  },
+  "validator": {
+    "status": "verified",
+    "tool": "tools/verify_fixture.py",
+    "checked": "2026-12-25"
+  },
+  "files": [
+    {
+      "name": "stations.txt",
+      "sha256": "68676a747c2d13ca1433cc3812664dc4133f37eebbb056aab5fab64d74869def",
+      "rows": 72,
+      "encoding": "utf-8",
+      "one_name_per_line": true
+    },
+    {
+      "name": "locations.csv",
+      "sha256": "f0f39388f06c40765c12dd460c112922f634ed08db2c38d9e9011517af5612a8",
+      "rows": 72,
+      "columns": [
+        "Location",
+        "Latitude",
+        "Longitude",
+        "Altitude"
+      ]
+    },
+    {
+      "name": "gnn_daily.csv",
+      "sha256": "125afebc6fb753658ac2a852ead3e5123a5acf84421978bd1af07d3ae979ca1d",
+      "rows": 12960,
+      "columns": [
+        "Date",
+        "Location",
+        "T2M",
+        "T2MWET",
+        "TS",
+        "T2M_RANGE",
+        "T2M_MAX",
+        "T2M_MIN",
+        "QV2M",
+        "RH2M",
+        "PRECTOTCORR",
+        "PS",
+        "WS10M",
+        "WS10M_MAX",
+        "WS10M_MIN",
+        "WS10M_RANGE",
+        "WS50M",
+        "WS50M_MAX",
+        "WS50M_MIN",
+        "WS50M_RANGE"
+      ]
+    },
+    {
+      "name": "mean_values.csv",
+      "sha256": "2c06bae283e014a3108acdc05d959e3729e26a2a6251f41cf20fe6be2576c19a",
+      "rows": 1,
+      "columns": [
+        "T2M",
+        "T2MWET",
+        "TS",
+        "T2M_MAX",
+        "T2M_MIN",
+        "RH2M",
+        "PRECTOTCORR",
+        "PS",
+        "WS10M",
+        "WS10M_MAX",
+        "WS10M_MIN",
+        "WS50M",
+        "WS50M_MAX",
+        "WS50M_MIN"
+      ]
+    },
+    {
+      "name": "std_values.csv",
+      "sha256": "0450e331934f55f47a0bf06575eba59a8f30204fe2f9a08dedddae0cdbf5f2dd",
+      "rows": 1,
+      "columns": [
+        "T2M",
+        "T2MWET",
+        "TS",
+        "T2M_MAX",
+        "T2M_MIN",
+        "RH2M",
+        "PRECTOTCORR",
+        "PS",
+        "WS10M",
+        "WS10M_MAX",
+        "WS10M_MIN",
+        "WS50M",
+        "WS50M_MAX",
+        "WS50M_MIN"
+      ]
+    },
+    {
+      "name": "snapshots.npy",
+      "sha256": "28a3e056da88c3159c435f9fe1cc14b97d9b608be22de4d4862694ccbfadb30a",
+      "shape": [
+        180,
+        72,
+        14
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "test_data.csv",
+      "sha256": "727e40ccfd38f9138e61841c2b785683489a12813bcdcc8952e32cade49127d5",
+      "rows": 3240,
+      "columns": [
+        "Date",
+        "Location",
+        "Latitude",
+        "Longitude",
+        "T2M",
+        "T2MWET",
+        "TS",
+        "T2M_RANGE",
+        "T2M_MAX",
+        "T2M_MIN",
+        "QV2M",
+        "RH2M",
+        "PRECTOTCORR",
+        "PS",
+        "WS10M",
+        "WS10M_MAX",
+        "WS10M_MIN",
+        "WS10M_RANGE",
+        "WS50M",
+        "WS50M_MAX",
+        "WS50M_MIN",
+        "WS50M_RANGE"
+      ]
+    },
+    {
+      "name": "edge_index.pt",
+      "sha256": "7ec04bad0be69dd25c5a03aae7bf1f90ef265b0e71820739b12f8eddc6f93634",
+      "shape": [
+        2,
+        1760
+      ],
+      "dtype": "int64",
+      "nodes": 72
+    },
+    {
+      "name": "edge_weights.pt",
+      "sha256": "6540b47b28ad0c093b83df5384a18ed69b343c69e910bf598dbcbfc40b173b71",
+      "shape": [
+        1760
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "model_gnn.pth",
+      "sha256": "f5cf9e12eabe5f505143250e5fb33576d0880a3300d7e77767d45183353713db",
+      "placeholder": true,
+      "note": "Synthetic placeholder state_dict; never use for inference"
+    }
+  ]
+}
