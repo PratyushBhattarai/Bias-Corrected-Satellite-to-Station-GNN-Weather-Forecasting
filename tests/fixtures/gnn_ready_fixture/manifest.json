@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "bundle_name": "gnn_ready_fixture",
   "bundle_role": "fixture",
   "synthetic": true,
@@ -101,15 +101,11 @@
   ],
   "target_idx": [
     3,
-    4,
-    5,
-    6
+    4
   ],
   "target_names": [
     "T2M_MAX",
-    "T2M_MIN",
-    "RH2M",
-    "PRECTOTCORR"
+    "T2M_MIN"
   ],
   "nasa_columns": [
     "T2M",

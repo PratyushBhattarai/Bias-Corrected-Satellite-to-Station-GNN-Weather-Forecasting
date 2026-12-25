@@ -1,6 +1,6 @@
 # Path B — `gnn_ready` bundle contract
 
-**Version:** 1.1 · **Status:** FROZEN on Day 0 (2026-12-25) · **Applies to:** the 72-station Path B pilot
+**Version:** 1.2 · **Status:** FROZEN on Day 0 (2026-12-25) · **Applies to:** the 72-station Path B pilot
 
 This file is the single source of truth that sits between the two people:
 
@@ -11,7 +11,7 @@ Both people code against this contract **before any real data exists**. `tests/f
 
 > **Change control.** This contract is frozen on `main`. A change is a separate pull request that edits `contract/GNN_READY_CONTRACT.md` **and** the fixture, approved by both people, merged to `main`, then both feature branches rebase. **Never** change a name, shape, order or index inside a feature branch.
 
-> **v1.1 amendment (2026-12-25).** Four forecast targets: `TARGET_IDX = [3, 4, 5, 6]` → `T2M_MAX`, `T2M_MIN`, `RH2M`, `PRECTOTCORR` (v1.0 had three and omitted `T2M_MAX`). Manifest `schema_version` bumps to `"1.1"`.
+> **v1.2 amendment (2026-12-25).** Two forecast targets: `TARGET_IDX = [3, 4]` → `T2M_MAX`, `T2M_MIN` — the two variables MLAI corrects, so corrected-vs-raw is a direct like-for-like comparison. `RH2M` and `PRECTOTCORR` stay raw inputs only (humidity and rainfall forecasts are deferred until ground-validated corrections exist). Model head `Linear(16, 2)`, target shapes `(…, 2)`, manifest `schema_version` bumps to `"1.2"`. Supersedes v1.1.
 
 ---
 
@@ -139,8 +139,8 @@ Files **1–7** are written by Person A. Files **8–10** are added by Person B.
 | 2 | `TS` | `TS` | input |
 | 3 | `T2M_MAX` | `T2M_MAX` | input (corrected in `gnn_ready/`, raw in the twin) **and target** |
 | 4 | `T2M_MIN` | `T2M_MIN` | input **and target** |
-| 5 | `RH2M` | `RH2M` | input **and target** |
-| 6 | `PRECTOTCORR` | `PRECTOTCORR` | input **and target** (raw, never corrected) |
+| 5 | `RH2M` | `RH2M` | input only (raw; not a target in v1.2) |
+| 6 | `PRECTOTCORR` | `PRECTOTCORR` | input only (raw, never corrected; not a target in v1.2) |
 | 7 | `PS` | `PS` | input |
 | 8 | `WS10M` | `WS10M` | input |
 | 9 | `WS10M_MAX` | `WS10M_MAX` | input |
@@ -150,9 +150,9 @@ Files **1–7** are written by Person A. Files **8–10** are added by Person B.
 | 13 | `WS50M_MIN` | `WS50M_MIN` | input |
 
 - `snapshots.npy` feature axis is exactly these 14, in this order (the 18-column tables are projected onto these 14).
-- **`TARGET_IDX = [3, 4, 5, 6]`** → `T2M_MAX`, `T2M_MIN`, `RH2M`, `PRECTOTCORR` (the temperature extremes, humidity, precipitation of the forecast days). The legacy `Train_Global.py` slices `[5, 7, 8]` — that is a bug; fix it to `[3, 4, 5, 6]` in `path_b/`.
-- Tensor axes: window input `x` = `(43, 72, 14)`, window label `y` = `(7, 72, 4)`; batched: `(B, 43, 72, 14)` → `(B, 7, 72, 4)`.
-- **Denormalization:** `ŷ = pred × std[t] + mean[t]` for `t ∈ {3,4,5,6}` using the **same bundle's** stats. **Clip precipitation at 0 before scoring:** `PRECTOTCORR_hat = max(0, ŷ)`. Do not clip temperature or humidity.
+- **`TARGET_IDX = [3, 4]`** → `T2M_MAX`, `T2M_MIN` — the two temperature extremes MLAI corrects, so corrected-vs-raw is a direct like-for-like comparison. `RH2M` and `PRECTOTCORR` stay inputs only (no humidity/rainfall forecast in this pilot). The legacy `Train_Global.py` slices `[5, 7, 8]` and `Main_Test.py` reads `[4, 5, 6]` — both are bugs; use `TARGET_IDX = [3, 4]` everywhere in `path_b/` and `Main_Test.py`.
+- Tensor axes: window input `x` = `(43, 72, 14)`, window label `y` = `(7, 72, 2)`; batched: `(B, 43, 72, 14)` → `(B, 7, 72, 2)`.
+- **Denormalization:** `ŷ = pred × std[t] + mean[t]` for `t ∈ {3, 4}` using the **same bundle's** stats. **No clipping:** both targets are temperatures (unbounded, unlike precipitation).
 - **Metrics:** `MAE = mean|ŷ − y|`, `RMSE = sqrt(mean((ŷ − y)²))`, `Bias = mean(ŷ − y)`, computed per target and overall, on denormalized values, on the held-out **test windows** only.
 
 ---
@@ -163,7 +163,7 @@ Every bundle contains `manifest.json`, UTF-8 JSON. Required fields:
 
 | Field | Value / meaning |
 |---|---|
-| `schema_version` | `"1.1"` |
+| `schema_version` | `"1.2"` |
 | `bundle_name` | folder-style name, e.g. `gnn_ready`, `gnn_ready_raw_baseline`, `gnn_ready_fixture` |
 | `bundle_role` | `"production"` (corrected), `"raw_baseline"` (raw twin) or `"fixture"` |
 | `synthetic`, `not_for_science`, `fixture_label` | fixture: `true`, `true`, `"NOT FOR SCIENCE"`; production/raw: `false`, `false`, omit label |
@@ -199,7 +199,7 @@ Snapshots are contiguous daily data. A **window** is 43 input days followed by 7
 
 ```
 x = snapshots[i-43 : i]            → (43, 72, 14)
-y = snapshots[i : i+7][:, :, TARGET_IDX]   → (7, 72, 4)     (TARGET_IDX = [3, 4, 5, 6])
+y = snapshots[i : i+7][:, :, TARGET_IDX]   → (7, 72, 2)     (TARGET_IDX = [3, 4])
 ```
 
 A window belongs to a split **only if both its 43 input days and its 7 target days lie completely inside that split**. Windows never cross split boundaries. Number of windows per split = `max(0, days − 43 − 7 + 1) = days − 49`.
@@ -251,9 +251,9 @@ Deterministic port of `createWeatherGraph(file_path, desired_ratio)` from `GNN T
 
 ## 9. Model, training and evaluation rules that touch the contract
 
-- **Architecture (N-agnostic):** `STConv(N, 14, 64, 128, 9, 4)` → `STConv(N, 128, 256, 64, 7, 4)` → `STConv(N, 64, 32, 16, 5, 3)` → `Linear(16, 4)`, with `N = 72`, built in `GNN TRAIN TEST/path_b/model.py`. No hardcoded 320 node counts; no hardcoded `D:/` or `E:/` paths in `path_b/` — all paths come from CLI flags (`--bundle`, `--out`, `--model`).
+- **Architecture (N-agnostic):** `STConv(N, 14, 64, 128, 9, 4)` → `STConv(N, 128, 256, 64, 7, 4)` → `STConv(N, 64, 32, 16, 5, 3)` → `Linear(16, 2)`, with `N = 72`, built in `GNN TRAIN TEST/path_b/model.py`. No hardcoded 320 node counts; no hardcoded `D:/` or `E:/` paths in `path_b/` — all paths come from CLI flags (`--bundle`, `--out`, `--model`).
 - **Training:** two runs — corrected on `gnn_ready/`, raw on `gnn_ready_raw_baseline/` — with identical seed, architecture, windows, batch size, epoch budget and code; each uses its **own** bundle's stats. Select the checkpoint by validation loss; score the test split once with identical code. Report `Δ = raw − corrected` (positive = correction helped).
-- **`Main_Test.py`:** takes `--bundle`, `--model`, `--out`; derives `N` from `stations.txt`; normalizes `test_data.csv` with the bundle stats; uses the last 43 days → 7-day forecast; output shape `(7, 72, 4)` (or `(7, 4)` for a single station); fix the legacy node-selection bug `y_pred_denormalized[:, min_distance_index2, :]` → `y_pred_denormalized[:, :, min_distance_index2, :]`; clip negative `PRECTOTCORR` predictions to 0.
+- **`Main_Test.py`:** takes `--bundle`, `--model`, `--out`; derives `N` from `stations.txt`; normalizes `test_data.csv` with the bundle stats; uses the last 43 days → 7-day forecast; uses the shared `TARGET_IDX = [3, 4]`; output shape `(7, 72, 2)` (or `(7, 2)` for a single station); no clipping (both targets are temperatures); fix the legacy node-selection bug `y_pred_denormalized[:, min_distance_index2, :]` → `y_pred_denormalized[:, :, min_distance_index2, :]`.
 
 ---
 
@@ -271,7 +271,7 @@ python -m unittest discover -s tests -v   # 10 contract + tamper tests
 - Person A adds `MLAI_PROJECT/gnn_ready_export/validate_bundle.py` (same checks on real bundles, driven by the manifest) and `MLAI_PROJECT/tests/test_bundle_contract.py` (fixture + real bundles when present).
 - Person B's `path_b/bundle.py` re-validates on load and rejects anything inconsistent.
 
-**Fixture recipe** (reproducible with `python tools/build_fixture.py`, deterministic seed 42): 72 synthetic stations `SYNTH_01…SYNTH_72`, 180 days from `2001-01-01`, splits 60 / 60 / 60 days (11 windows per split), `test_data.csv` 72 × 45 days from `2001-06-30`, 14 features in `FEATURE_ORDER` with 4 targets in `TARGET_IDX = [3, 4, 5, 6]`, train-only stats over the first 60 days, graph `desired_ratio = 0.33` (844 pairs, 1,760 stored edges, threshold 0.82983154), placeholder `model_gnn.pth`. The manifest sets `synthetic: true`, `not_for_science: true`, `fixture_label: "NOT FOR SCIENCE"`. **Never** use fixture values for real forecasts or science.
+**Fixture recipe** (reproducible with `python tools/build_fixture.py`, deterministic seed 42): 72 synthetic stations `SYNTH_01…SYNTH_72`, 180 days from `2001-01-01`, splits 60 / 60 / 60 days (11 windows per split), `test_data.csv` 72 × 45 days from `2001-06-30`, 14 features in `FEATURE_ORDER` with 2 targets in `TARGET_IDX = [3, 4]`, train-only stats over the first 60 days, graph `desired_ratio = 0.33` (844 pairs, 1,760 stored edges, threshold 0.82983154), placeholder `model_gnn.pth`. The manifest sets `synthetic: true`, `not_for_science: true`, `fixture_label: "NOT FOR SCIENCE"`. **Never** use fixture values for real forecasts or science.
 
 ---
 
@@ -279,11 +279,11 @@ python -m unittest discover -s tests -v   # 10 contract + tamper tests
 
 **A's data bundle (A6)** — each of `gnn_ready/` and `gnn_ready_raw_baseline/`:
 
-- [ ] `stations.txt` (72 lines), `locations.csv` (72 rows), `gnn_daily.csv` (1,139,400 rows), `mean_values.csv` and `std_values.csv` (1 × 14), `snapshots.npy` `float32 (15685, 72, 14)`, `test_data.csv` (3,240 rows × 22 cols), `manifest.json` (files 1–7 with SHA-256; `target_idx = [3, 4, 5, 6]`; stats ddof 1; splits; correction metadata; validator verified).
-- [ ] Corrected vs raw differ only in `T2M_MAX` and `T2M_MIN`; `T2M` and `PRECTOTCORR` identical in both.
+- [ ] `stations.txt` (72 lines), `locations.csv` (72 rows), `gnn_daily.csv` (1,139,400 rows), `mean_values.csv` and `std_values.csv` (1 × 14), `snapshots.npy` `float32 (15685, 72, 14)`, `test_data.csv` (3,240 rows × 22 cols), `manifest.json` (files 1–7 with SHA-256; `target_idx = [3, 4]`; stats ddof 1; splits; correction metadata; validator verified).
+- [ ] Corrected vs raw differ only in `T2M_MAX` and `T2M_MIN`; all other 12 columns (including `T2M`, `RH2M`, `PRECTOTCORR`) are identical in both.
 
 **B's files, added to `gnn_ready/` (B8)** — final bundle:
 
 - [ ] `edge_index.pt` int64 `(2, E)` and `edge_weights.pt` float32 `(E,)`, deterministic from `locations.csv`, every node self-looped.
-- [ ] `model_gnn.pth` state_dict of the N=72 STGCN (4-target head, `Linear(16, 4)`) trained on the corrected bundle with its own stats.
+- [ ] `model_gnn.pth` state_dict of the N=72 STGCN (2-target head, `Linear(16, 2)`) trained on the corrected bundle with its own stats.
 - [ ] `manifest.json` updated: files 8–10 appended with SHA-256, `graph` and `model` filled (`placeholder: false`), validator re-run.

@@ -38,8 +38,8 @@ FEATURE_ORDER = [
     "T2M", "T2MWET", "TS", "T2M_MAX", "T2M_MIN", "RH2M", "PRECTOTCORR",
     "PS", "WS10M", "WS10M_MAX", "WS10M_MIN", "WS50M", "WS50M_MAX", "WS50M_MIN",
 ]
-TARGET_IDX = [3, 4, 5, 6]
-TARGET_NAMES = ["T2M_MAX", "T2M_MIN", "RH2M", "PRECTOTCORR"]
+TARGET_IDX = [3, 4]
+TARGET_NAMES = ["T2M_MAX", "T2M_MIN"]
 NASA_COLUMNS = [
     "T2M", "T2MWET", "TS", "T2M_RANGE", "T2M_MAX", "T2M_MIN", "QV2M", "RH2M",
     "PRECTOTCORR", "PS", "WS10M", "WS10M_MAX", "WS10M_MIN", "WS10M_RANGE",
@@ -304,7 +304,7 @@ def verify_bundle(bundle_dir, check_hashes=True):
         raise CheckError(f"manifest.json is not valid JSON: {exc}")
 
     # ---- manifest identity ------------------------------------------------
-    check(manifest.get("schema_version") == "1.1", "manifest.schema_version must be '1.1'")
+    check(manifest.get("schema_version") == "1.2", "manifest.schema_version must be '1.2'")
     check(manifest.get("bundle_role") == "fixture" and manifest.get("synthetic") is True,
           "manifest must declare bundle_role='fixture' and synthetic=true")
     check(manifest.get("not_for_science") is True and manifest.get("fixture_label") == "NOT FOR SCIENCE",

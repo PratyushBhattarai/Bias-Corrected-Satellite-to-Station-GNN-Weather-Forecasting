@@ -35,8 +35,8 @@ FEATURE_ORDER = [
     "T2M", "T2MWET", "TS", "T2M_MAX", "T2M_MIN", "RH2M", "PRECTOTCORR",
     "PS", "WS10M", "WS10M_MAX", "WS10M_MIN", "WS50M", "WS50M_MAX", "WS50M_MIN",
 ]
-TARGET_IDX = [3, 4, 5, 6]
-TARGET_NAMES = ["T2M_MAX", "T2M_MIN", "RH2M", "PRECTOTCORR"]
+TARGET_IDX = [3, 4]
+TARGET_NAMES = ["T2M_MAX", "T2M_MIN"]
 NASA_COLUMNS = [
     "T2M", "T2MWET", "TS", "T2M_RANGE", "T2M_MAX", "T2M_MIN", "QV2M", "RH2M",
     "PRECTOTCORR", "PS", "WS10M", "WS10M_MAX", "WS10M_MIN", "WS10M_RANGE",
@@ -375,7 +375,7 @@ def main():
         files.append(entry)
 
     manifest = {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "bundle_name": "gnn_ready_fixture",
         "bundle_role": "fixture",
         "synthetic": True,

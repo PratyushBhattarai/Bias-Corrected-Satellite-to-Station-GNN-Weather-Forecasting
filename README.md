@@ -111,8 +111,8 @@ Roles A and B can be assigned to either teammate at kickoff; the folder boundari
 | Bundle | **10 files + `manifest.json`**: `stations.txt`, `locations.csv`, `gnn_daily.csv`, `mean_values.csv`, `std_values.csv`, `snapshots.npy`, `test_data.csv` (A) · `edge_index.pt`, `edge_weights.pt`, `model_gnn.pth` (B) |
 | Node order | `stations.txt` order (72 stations from `station_master.csv` order of the 320 list) — never alphabetical |
 | Features | 14 in `FEATURE_ORDER`: `T2M, T2MWET, TS, T2M_MAX, T2M_MIN, RH2M, PRECTOTCORR, PS, WS10M, WS10M_MAX, WS10M_MIN, WS50M, WS50M_MAX, WS50M_MIN` |
-| Targets | `TARGET_IDX = [3, 4, 5, 6]` → `T2M_MAX`, `T2M_MIN`, `RH2M`, `PRECTOTCORR` (not the legacy `[5,7,8]`; v1.1 adds `T2M_MAX` to the 3-target v1.0 set) |
-| Correction scope | Only `T2M_MAX` and `T2M_MIN` are corrected (portable LightGBM without `station_id`); `T2M` and `PRECTOTCORR` stay raw; precipitation is never corrected |
+| Targets | `TARGET_IDX = [3, 4]` → `T2M_MAX`, `T2M_MIN` — the two MLAI-corrected variables, so corrected-vs-raw is a direct like-for-like comparison. `RH2M` and `PRECTOTCORR` stay inputs only (forecasts deferred). Not legacy `[5,7,8]` / `[4,5,6]`; supersedes v1.1. |
+| Correction scope | Only `T2M_MAX` and `T2M_MIN` are corrected (portable LightGBM without `station_id`); all other 12 features stay raw (incl. `T2M`, `RH2M`, `PRECTOTCORR`); precipitation is never corrected |
 | Real splits | train 1981-01-01→2022-12-31 (15,340 days, 15,291 windows) · val 2023-01-01→2023-06-30 (181, 132) · test 2023-07-01→2023-12-11 (164, 115) |
 | Real tables | `gnn_daily.csv` 1,139,400 rows (72 × 15,825) · `snapshots.npy` float32 (15,685, 72, 14) ≈ 63 MB · `test_data.csv` 3,240 rows (72 × 45) raw values, 2023-12-12→2024-01-25 |
 | Stats | Train-split days only, all 72 nodes pooled, `ddof = 1`; each bundle uses its own stats |

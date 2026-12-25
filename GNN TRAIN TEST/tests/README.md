@@ -5,10 +5,10 @@
 ## Suggested files Person B adds
 
 - `test_loader.py` — `load_bundle` accepts the committed fixture and rejects a corrupted copy (swapped station order, NaN, bad hash, missing manifest field) with a clear message.
-- `test_model.py` — forward pass on the fixture: `(1, 43, 72, 14)` → `(1, 7, 72, 4)`; `TARGET_IDX == [3, 4, 5, 6]`; no hardcoded 320.
+- `test_model.py` — forward pass on the fixture: `(1, 43, 72, 14)` → `(1, 7, 72, 2)`; `TARGET_IDX == [3, 4]`; no hardcoded 320.
 - `test_graph.py` — graph built twice is identical; node IDs in `0…71`; every node has a self-loop; edges symmetric.
 - `test_dataset.py` — window counts 15,291 / 132 / 115 on the real split sizes and 11 / 11 / 11 on the fixture; windows never cross split boundaries; target days are exactly the 7 days after the input window.
-- `test_main_test.py` — node selection by coordinates slices the node axis (not time) and the output shape is `(7, 72, 4)` or `(7, 4)`.
+- `test_main_test.py` — node selection by coordinates slices the node axis (not time) and the output shape is `(7, 72, 2)` or `(7, 2)`.
 
 The Day-0 shared contract test already lives at the repository root: `tests/test_bundle_contract.py` (`python -m unittest discover -s tests -v`).
 
