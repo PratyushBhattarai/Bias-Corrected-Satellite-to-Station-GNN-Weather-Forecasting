@@ -240,8 +240,9 @@ def main(argv=None):
     print(f"  {result['edge_index_path']}")
     print(f"  {result['edge_weights_path']}")
     if args.hashes:
-        print(f"  edge_index.pt sha256: {result['edge_index_sha256']}")
-        print(f"  edge_weights.pt sha256: {result['edge_weights_sha256']}")
+        for name in ("edge_index.pt", "edge_weights.pt"):
+            h = hashlib.sha256(Path(result[f"{name[:-3]}_path"]).read_bytes()).hexdigest()
+            print(f"  {name} sha256: {h}")
 
 
 if __name__ == "__main__":
