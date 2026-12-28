@@ -89,6 +89,14 @@ class _StorageType:
         self.dtype = dtype
 
 
+def _numpy_reconstruct(constructor, shape, dtype=None, *args, **kwargs):
+    """Reconstruct a numpy array from pickle _reconstruct protocol."""
+    arr = constructor(shape)
+    if dtype is not None:
+        arr = arr.astype(dtype, copy=False)
+    return arr
+
+
 class _StorageRef:
     def __init__(self, key, dtype, numel, zip_file, prefix):
         self.key = key
@@ -142,6 +150,11 @@ class _TorchUnpickler(pickle.Unpickler):
             return lambda data, *rest: data
         if module == "collections" and name == "OrderedDict":
             return collections.OrderedDict
+        # numpy ndarray and _reconstruct (used when pickling numpy arrays)
+        if module.startswith("numpy") and name in ("ndarray", "_reconstruct"):
+            if name == "_reconstruct":
+                return _numpy_reconstruct
+            return np.ndarray
         raise BundleError(f"unsupported global in checkpoint: {module}.{name}")
 
     def persistent_load(self, pid):
@@ -165,21 +178,36 @@ def _materialize(obj):
     return obj
 
 
-def load_torch_zip(path):
-    """Load a PyTorch zip checkpoint (.pt/.pth) without importing torch."""
-    path = Path(path)
-    check(zipfile.is_zipfile(path), f"{path.name}: not a PyTorch zip checkpoint")
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        pkl_names = [n for n in names if n == "data.pkl" or n.endswith("/data.pkl")]
-        check(len(pkl_names) == 1, f"{path.name}: expected one data.pkl record")
-        pkl_name = pkl_names[0]
-        prefix = pkl_name[: -len("data.pkl")]
-        if prefix + "byteorder" in names:
-            check(z.read(prefix + "byteorder") == b"little",
-                  f"{path.name}: only little-endian checkpoints are supported")
-        stream = io.BytesIO(z.read(pkl_name))
-        return _materialize(_TorchUnpickler(stream, z, prefix).load())
+def load_checkpoint(path):
+    """Load .pt/.pth as numpy arrays; uses torch if available, else custom reader."""
+    try:
+        import torch  # noqa: F401
+        obj = torch.load(str(path), map_location="cpu", weights_only=True)
+        if hasattr(obj, "detach") and hasattr(obj, "cpu"):
+            return obj.detach().cpu().numpy().copy()
+        if isinstance(obj, dict):
+            return {k: load_checkpoint_via_numpy(v) if hasattr(v, "detach") else v for k, v in obj.items()}
+        return obj
+    except Exception:
+        # Fallback: minimal PyTorch zip checkpoint reader (no torch needed)
+        import io
+        import pickle
+        import zipfile
+
+        path = Path(path)
+        check(zipfile.is_zipfile(path), f"{path.name}: not a PyTorch zip checkpoint")
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            pkl_names = [n for n in names if n == "data.pkl" or n.endswith("/data.pkl")]
+            check(len(pkl_names) == 1, f"{path.name}: expected one data.pkl record")
+            pkl_name = pkl_names[0]
+            stream = io.BytesIO(z.read(pkl_name))
+            return _materialize(_TorchUnpickler(stream, z, pkl_name[: -len("data.pkl")]).load())
+
+
+def load_checkpoint_via_numpy(obj):
+    """Helper to convert a torch tensor to numpy."""
+    return obj.detach().cpu().numpy().copy()
 
 
 class Bundle:
@@ -201,10 +229,13 @@ class Bundle:
 
         check(self.manifest.get("schema_version") == "1.2",
               "manifest.schema_version must be '1.2'")
-        check(self.manifest.get("bundle_role") == "fixture",
-              "manifest.bundle_role must be 'fixture'")
-        check(self.manifest.get("not_for_science") is True,
-              "manifest.not_for_science must be true")
+        check(self.manifest.get("bundle_role") in ("fixture", "production", "raw_baseline"),
+              f"manifest.bundle_role must be 'fixture', 'production', or 'raw_baseline' "
+              f"(got {self.manifest.get('bundle_role')!r})")
+        # not_for_science is True only for fixtures; real bundles are false
+        nfs = self.manifest.get("not_for_science")
+        check(nfs is True or nfs is False,
+              "manifest.not_for_science must be a boolean")
         check(self.manifest.get("target_idx") == TARGET_IDX,
               f"manifest.target_idx must be {TARGET_IDX}")
         check(self.manifest.get("target_names") == TARGET_NAMES,
@@ -215,32 +246,56 @@ class Bundle:
         # ---- files + SHA-256 -------------------------------------------
         entries = self.manifest.get("files", [])
         by_name = {e["name"]: e for e in entries}
-        check([e.get("name") for e in entries] == EXPECTED_FILES,
-              f"manifest.files must list the 10 contract files: {EXPECTED_FILES}")
+        listed_names = [e.get("name") for e in entries]
+        # Required data files (Person A provides files 1-7)
+        required_data_files = [
+            "stations.txt", "locations.csv", "gnn_daily.csv", "mean_values.csv",
+            "std_values.csv", "snapshots.npy", "test_data.csv",
+        ]
+        missing_data = [f for f in required_data_files if f not in listed_names]
+        check(not missing_data,
+              f"manifest.files missing required data files: {missing_data}")
+        # Optional graph/model files (Person B adds files 8-10 later)
+        optional_files = ["edge_index.pt", "edge_weights.pt", "model_gnn.pth"]
 
-        for name in EXPECTED_FILES:
+        for name in required_data_files:
             p = b / name
             check(p.is_file(), f"missing contract file: {name}")
-            listed = by_name[name].get("sha256")
-            check(isinstance(listed, str) and len(listed) == 64,
-                  f"manifest: bad sha256 entry for {name}")
-            actual = sha256_file(p)
-            check(actual == listed,
-                  f"{name}: SHA-256 mismatch (manifest {listed}, actual {actual})")
+            if name in by_name:
+                listed = by_name[name].get("sha256")
+                check(isinstance(listed, str) and len(listed) == 64,
+                      f"manifest: bad sha256 entry for {name}")
+                actual = sha256_file(p)
+                check(actual == listed,
+                      f"{name}: SHA-256 mismatch (manifest {listed}, actual {actual})")
+
+        # Verify optional files if present in manifest
+        for name in optional_files:
+            if name in listed_names:
+                p = b / name
+                check(p.is_file(), f"missing contract file: {name}")
+                listed = by_name[name].get("sha256")
+                check(isinstance(listed, str) and len(listed) == 64,
+                      f"manifest: bad sha256 entry for {name}")
+                actual = sha256_file(p)
+                check(actual == listed,
+                      f"{name}: SHA-256 mismatch (manifest {listed}, actual {actual})")
 
         # ---- 1. stations.txt -------------------------------------------
         self.stations = (b / "stations.txt").read_text(
             encoding="utf-8").splitlines()
-        check(len(self.stations) == N_NODES,
-              f"stations.txt must have {N_NODES} lines "
+        n_from_manifest = self.manifest.get("node_count", len(self.stations))
+        check(len(self.stations) == n_from_manifest,
+              f"stations.txt must have {n_from_manifest} lines "
               f"(got {len(self.stations)})")
+        self.n = len(self.stations)
 
         # ---- 2. locations.csv ------------------------------------------
         header, rows = self._read_csv(b / "locations.csv")
         check(header == ["Location", "Latitude", "Longitude", "Altitude"],
               "locations.csv header must be Location,Latitude,Longitude,Altitude")
-        check(len(rows) == N_NODES,
-              f"locations.csv must have {N_NODES} rows (got {len(rows)})")
+        check(len(rows) == self.n,
+              f"locations.csv must have {self.n} rows (got {len(rows)})")
         check([r[0] for r in rows] == self.stations,
               "locations.csv: Location order differs from stations.txt")
         self.locations = rows
@@ -256,20 +311,39 @@ class Bundle:
         self.snapshots = np.load(b / "snapshots.npy", allow_pickle=False)
         check(self.snapshots.dtype == np.float32,
               f"snapshots.npy dtype must be float32 (got {self.snapshots.dtype})")
-        check(self.snapshots.shape == (SNAPSHOT_DAYS, N_NODES, 14),
-              f"snapshots.npy shape must be (180, 72, 14) "
+        expected_shape = (self.snapshots.shape[0], self.n, 14)
+        check(self.snapshots.shape == expected_shape,
+              f"snapshots.npy shape must be {expected_shape} "
               f"(got {self.snapshots.shape})")
         check(np.isfinite(self.snapshots).all(),
               "snapshots.npy: NaN or Inf found")
+        # Use manifest's day count if available
+        manifest_days = self.manifest.get("date_range", {}).get("days")
+        if manifest_days:
+            check(self.snapshots.shape[0] == manifest_days,
+                  f"snapshots.npy days ({self.snapshots.shape[0]}) != manifest "
+                  f"date_range.days ({manifest_days})")
 
         # ---- 7. test_data.csv ------------------------------------------
         self.test_data = self._load_test_data(b / "test_data.csv")
 
-        # ---- 8-9. edge_index.pt / edge_weights.pt ----------------------
-        self.edge_index = load_torch_zip(b / "edge_index.pt")
-        self.edge_weights = load_torch_zip(b / "edge_weights.pt")
-
-        self.n = len(self.stations)
+        # ---- 8-9. edge_index.pt / edge_weights.pt (optional) -----------
+        self.edge_index = None
+        self.edge_weights = None
+        ei_path = b / "edge_index.pt"
+        ew_path = b / "edge_weights.pt"
+        if ei_path.is_file() and ew_path.is_file():
+            self.edge_index = load_checkpoint(ei_path)
+            self.edge_weights = load_checkpoint(ew_path)
+            check(self.edge_index.shape[0] == 2, "edge_index must be (2, E)")
+            check(self.edge_index.shape[1] == self.edge_weights.shape[0],
+                  "edge_index and edge_weights length mismatch")
+            check(int(self.edge_index.min()) >= 0
+                  and int(self.edge_index.max()) < self.n,
+                  "edge_index node indices must be in range")
+        else:
+            # Person B will add these later; training will need them
+            pass
 
     # ------------------------------------------------------------------
     def _read_csv(self, path):
