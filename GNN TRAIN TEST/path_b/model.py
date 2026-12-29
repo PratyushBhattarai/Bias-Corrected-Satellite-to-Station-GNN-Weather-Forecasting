@@ -49,33 +49,27 @@ class GraphConv(nn.Module):
 
     def forward(self, x, edge_index, edge_weights):
         # x: (B, T, N, in_ch)
-        out = self.W(x)  # (B, T, N, out_ch)
+        out = self.W(x)  # (B, T, N, C)
         B, T, N, C = out.shape
 
         src = edge_index[0]  # (E,)
         dst = edge_index[1]  # (E,)
-        w = edge_weights.view(1, 1, -1, 1)  # (1, 1, E, 1)
+        w = edge_weights.to(out.dtype)
 
-        # Gather source features and weight by edge: (B, T, E, out_ch)
-        msg = out[:, :, src, :] * w
+        # Dense weighted adjacency A[dst, src] (N is small: 72).
+        # Duplicate edges accumulate, matching scatter_add_ semantics.
+        # This is mathematically identical to the gather/scatter formulation
+        # but avoids materialising a (B, T, E, C) message tensor.
+        A = torch.zeros((N, N), dtype=out.dtype, device=out.device)
+        A.index_put_((dst, src), w, accumulate=True)
 
-        # Flatten (B, T) for scatter_add_, then scatter to destination nodes
-        msg_flat = msg.reshape(B * T, -1, C)  # (B*T, E, C)
-        agg_flat = torch.zeros(B * T, N, C, dtype=out.dtype, device=out.device)
-        dst_idx = dst.view(1, -1, 1).expand(B * T, -1, C)  # (B*T, E, C)
-        agg_flat.scatter_add_(1, dst_idx, msg_flat)
+        # Normalise each destination row by its weighted in-degree.
+        deg = A.sum(dim=1, keepdim=True).clamp(min=1e-8)
+        A = A / deg
 
-        # Normalise by in-degree
-        deg_flat = torch.zeros(B * T, N, 1, dtype=out.dtype, device=out.device)
-        w_flat = w.view(1, -1, 1).expand(B * T, -1, 1)  # (B*T, E, 1)
-        deg_flat.scatter_add_(1,
-                              dst.view(1, -1, 1).expand(B * T, -1, 1),
-                              w_flat)
-        deg_flat = deg_flat.clamp(min=1e-8)
-        agg_flat = agg_flat / deg_flat
-
-        agg = agg_flat.reshape(B, T, N, C)
-        return agg
+        out_flat = out.reshape(B * T, N, C)
+        agg_flat = torch.einsum("ds,bsc->bdc", A, out_flat)
+        return agg_flat.reshape(B, T, N, C)
 
 
 class TemporalConv(nn.Module):
